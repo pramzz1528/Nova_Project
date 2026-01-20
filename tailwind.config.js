@@ -9,17 +9,17 @@ export default {
     extend: {
       colors: {
         primary: {
-          50: '#f0f9ff',
-          100: '#e0f2fe',
-          200: '#bae6fd',
-          300: '#7dd3fc',
-          400: '#38bdf8',
-          500: '#0ea5e9',
-          600: '#0284c7',
-          700: '#0369a1',
-          800: '#075985',
-          900: '#0c4a6e',
-          950: '#082f49',
+          50: '#ecfdf5',
+          100: '#d1fae5',
+          200: '#a7f3d0',
+          300: '#6ee7b7',
+          400: '#34d399',
+          500: '#10b981',
+          600: '#059669',
+          700: '#047857',
+          800: '#065f46',
+          900: '#064e3b',
+          950: '#022c22',
         },
         accent: {
           cyan: '#22d3ee',
@@ -27,9 +27,9 @@ export default {
           rose: '#fb7185',
         },
         nova: {
-          bg: '#020617',
-          card: 'rgba(15, 23, 42, 0.7)',
-          border: 'rgba(255, 255, 255, 0.1)',
+          bg: '#020617', // slate-950
+          card: 'bg-white',
+          border: 'border-slate-200',
         }
       },
       backdropBlur: {
@@ -41,8 +41,8 @@ export default {
       },
       keyframes: {
         glow: {
-          '0%': { boxShadow: '0 0 5px rgba(34, 211, 238, 0.2)' },
-          '100%': { boxShadow: '0 0 20px rgba(34, 211, 238, 0.6)' },
+          '0%': { boxShadow: '0 0 5px rgba(16, 185, 129, 0.2)' },
+          '100%': { boxShadow: '0 0 20px rgba(16, 185, 129, 0.6)' },
         }
       }
     },

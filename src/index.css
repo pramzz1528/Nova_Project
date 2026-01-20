@@ -8,24 +8,38 @@
   }
 
   .dark body {
-    @apply bg-nova-bg text-slate-200;
-    background: radial-gradient(circle at top right, #1e293b, #020617);
+    @apply bg-slate-950 text-white;
   }
 
   .light body {
-    @apply bg-slate-50 text-slate-900;
-    background: radial-gradient(circle at top right, #f1f5f9, #ffffff);
+    @apply bg-white text-slate-900;
   }
 }
 
 @layer components {
   .glass-card {
-    @apply bg-nova-card backdrop-blur-md border border-nova-border rounded-2xl;
-    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+    @apply rounded-xl border transition-all duration-300;
+  }
+
+  .dark .glass-card {
+    @apply bg-slate-950/50 border-slate-800;
+  }
+
+  .light .glass-card {
+    @apply bg-white/50 border-slate-200;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
   }
 
   .glass-input {
-    @apply bg-white/5 border border-white/10 rounded-xl px-4 py-3 outline-none transition-all duration-300 focus:bg-white/10 focus:border-accent-cyan/50 focus:ring-1 focus:ring-accent-cyan/50;
+    @apply rounded-xl px-4 py-3 outline-none transition-all duration-300;
+  }
+
+  .dark .glass-input {
+    @apply bg-white/5 border border-white/10 text-white focus:bg-white/10 focus:border-accent-cyan/50 focus:ring-1 focus:ring-accent-cyan/50;
+  }
+
+  .light .glass-input {
+    @apply bg-white border border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 shadow-sm;
   }
 
   .btn-primary {

@@ -4,9 +4,9 @@ import { storage } from '../utils/storage';
 const BrainContext = createContext();
 
 export const BRAINS = {
-    CHATGPT: { id: 'chatgpt', name: 'ChatGPT', color: '#10a37f', description: 'Advanced logic and reasoning' },
-    GEMINI: { id: 'gemini', name: 'Gemini', color: '#1a73e8', description: 'Multimodal and fast' },
-    CLAUDE: { id: 'claude', name: 'Claude', color: '#d97757', description: 'Natural and creative' }
+    CHATGPT: { id: 'groq', name: 'GROQ', color: '#10a37f', description: 'Advanced logic and reasoning' },
+    // GEMINI: { id: 'gemini', name: 'Gemini', color: '#1a73e8', description: 'Multimodal and fast' },
+    // CLAUDE: { id: 'claude', name: 'Claude', color: '#d97757', description: 'Natural and creative' }
 };
 
 export const BrainProvider = ({ children }) => {
@@ -33,8 +33,13 @@ export const BrainProvider = ({ children }) => {
         return () => clearInterval(interval);
     }, [systemHealth]);
 
+    const setBrain = (brainId) => {
+        const brain = Object.values(BRAINS).find(b => b.id === brainId);
+        if (brain) setActiveBrain(brain);
+    };
+
     return (
-        <BrainContext.Provider value={{ activeBrain, setActiveBrain, brains: BRAINS, systemHealth }}>
+        <BrainContext.Provider value={{ activeBrain, setActiveBrain, setBrain, brains: BRAINS, systemHealth }}>
             {children}
         </BrainContext.Provider>
     );

@@ -6,7 +6,7 @@ function cn(...inputs) {
     return twMerge(clsx(inputs));
 }
 
-export const AnimatedButton = ({ children, onClick, className, variant = 'primary' }) => {
+export const AnimatedButton = ({ children, onClick, className, variant = 'primary', ...props }) => {
     const variants = {
         primary: 'btn-primary text-white',
         secondary: 'bg-white/10 hover:bg-white/20 border border-white/10 text-white',
@@ -23,6 +23,7 @@ export const AnimatedButton = ({ children, onClick, className, variant = 'primar
                 variants[variant],
                 className
             )}
+            {...props}
         >
             {children}
         </motion.button>

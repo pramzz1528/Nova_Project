@@ -4,49 +4,134 @@ import axios from 'axios';
 const AuthContext = createContext();
 
 // Base URL for Backend - Update this once the backend URL is confirmed
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const API_BASE_URL = '/api';
 
 export const AuthProvider = ({ children }) => {
     const [user, setUser] = useState(null);
     const [token, setToken] = useState(localStorage.getItem('token'));
     const [loading, setLoading] = useState(true);
 
+    const fetchProfile = async () => {
+        try {
+            const res = await axios.get(`${API_BASE_URL}/auth/me`);
+            const backendUser = res.data;
+            // Normalize user data to match frontend expectations
+            const user = {
+                ...backendUser,
+                name: backendUser.name || backendUser.username, // Handle potential field mismatch
+                id: backendUser._id || backendUser.id
+            };
+            setUser(user);
+        } catch (err) {
+            console.error('Error fetching profile:', err);
+            // If token is invalid (401), logout
+            if (err.response && err.response.status === 401) {
+                logout();
+            }
+        } finally {
+            setLoading(false);
+        }
+    };
+
     useEffect(() => {
         if (token) {
             axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-            // Fetch user profile if needed
-            // fetchProfile();
+            fetchProfile();
         } else {
             delete axios.defaults.headers.common['Authorization'];
+            setLoading(false);
         }
-        setLoading(false);
     }, [token]);
 
-    const login = async (email, password) => {
+    const login = async (email, password, optionalName = null) => {
         try {
-            // const res = await axios.post(`${API_BASE_URL}/auth/login`, { email, password });
-            // const { token, user } = res.data;
+            const res = await axios.post(`${API_BASE_URL}/auth/login`, { email, password });
+            const { token, user: backendUser } = res.data;
 
-            // Mock Login for now
-            const mockToken = 'mock-jwt-token';
-            const mockUser = { id: 1, name: 'John Doe', email, profession: 'it' };
+            // Fallback user if backend doesn't send user object
+            const user = backendUser || { email, name: optionalName || email.split('@')[0] };
 
-            localStorage.setItem('token', mockToken);
-            setToken(mockToken);
-            setUser(mockUser);
+            localStorage.setItem('token', token);
+            setToken(token);
+            setUser(user);
             return { success: true };
         } catch (err) {
-            return { success: false, error: err.response?.data?.message || 'Login failed' };
+            console.error('Login error full details:', err.response || err);
+
+            let errorMessage = 'Login failed';
+            if (err.response) {
+                if (err.response.status === 500) {
+                    errorMessage = 'Server Error (500). Please ensure the backend server is running and the database is connected.';
+                } else {
+                    errorMessage = err.response.data?.message || err.response.data?.msg || `Error: ${err.response.status}`;
+                }
+            } else if (err.request) {
+                errorMessage = 'No response from server. Please check your internet connection or if the backend is down.';
+            } else {
+                errorMessage = err.message;
+            }
+
+            return {
+                success: false,
+                error: errorMessage
+            };
         }
     };
 
     const register = async (userData) => {
         try {
-            // const res = await axios.post(`${API_BASE_URL}/auth/register`, userData);
-            // Mock Register
+            const payload = {
+                username: userData.name,
+                email: userData.email,
+                password: userData.password
+            };
+            const res = await axios.post(`${API_BASE_URL}/auth/register`, payload);
+            return { success: true, data: res.data };
+        } catch (err) {
+            console.error('Registration error full details:', err.response || err);
+
+            let errorMessage = 'Registration failed';
+            if (err.response) {
+                if (err.response.status === 500) {
+                    errorMessage = 'Server Error (500). Please ensure the backend server is running and the database is connected.';
+                } else {
+                    errorMessage = err.response.data?.message || err.response.data?.msg || `Error: ${err.response.status}`;
+                }
+            } else if (err.request) {
+                errorMessage = 'No response from server. Please check your internet connection or if the backend is down.';
+            } else {
+                errorMessage = err.message;
+            }
+
+            return {
+                success: false,
+                error: errorMessage
+            };
+        }
+    };
+
+    const updateProfile = async (profileData) => {
+        try {
+            const res = await axios.put(`${API_BASE_URL}/auth/profile`, profileData);
+
+            // Update local state with the actual data from backend
+            const updatedUser = res.data;
+            setUser(updatedUser);
+
             return { success: true };
         } catch (err) {
-            return { success: false, error: err.response?.data?.message || 'Registration failed' };
+            console.error('Profile update error:', err);
+            return { success: false, error: err.response?.data?.msg || 'Failed to update profile' };
+        }
+    };
+
+    const changePassword = async (currentPassword, newPassword) => {
+        try {
+            const res = await axios.post(`${API_BASE_URL}/auth/change-password`, { currentPassword, newPassword });
+            return { success: true, message: res.data.msg || 'Password updated successfully' };
+        } catch (err) {
+            console.error('Password change error:', err);
+            return { success: false, error: err.response?.data?.msg || 'Failed to update password' };
         }
     };
 
@@ -57,7 +142,7 @@ export const AuthProvider = ({ children }) => {
     };
 
     return (
-        <AuthContext.Provider value={{ user, token, loading, login, register, logout }}>
+        <AuthContext.Provider value={{ user, token, loading, login, register, logout, updateProfile, changePassword }}>
             {children}
         </AuthContext.Provider>
     );

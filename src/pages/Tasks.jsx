@@ -10,57 +10,88 @@ import {
     AlertCircle,
     Trash2,
     Calendar,
-    Sparkles
+    Sparkles,
+    Loader2
 } from 'lucide-react';
 import { GlassCard } from '../components/ui/GlassCard';
 import { AnimatedButton } from '../components/ui/AnimatedButton';
 import { GlassInput } from '../components/ui/GlassInput';
-import { storage } from '../utils/storage';
-
-const INITIAL_TASKS = [
-    { id: 1, title: 'Fix CSS bug in sidebar', status: 'todo', priority: 'high', date: '2024-01-10' },
-    { id: 2, title: 'Implement AI Service integration', status: 'in-progress', priority: 'medium', date: '2024-01-12' },
-    { id: 3, title: 'Update documentation for NOVA', status: 'done', priority: 'low', date: '2024-01-08' },
-];
+import { taskService } from '../services/taskService';
+import { useTheme } from '../context/ThemeContext';
 
 export default function Tasks() {
-    const [tasks, setTasks] = useState(() => {
-        return storage.get('nova_tasks', INITIAL_TASKS);
-    });
+    const { theme } = useTheme();
+    const isDark = theme === 'dark';
+    const [tasks, setTasks] = useState([]);
     const [searchTerm, setSearchTerm] = useState('');
     const [showNewTask, setShowNewTask] = useState(false);
     const [error, setError] = useState('');
     const [newTask, setNewTask] = useState({ title: '', priority: 'medium' });
+    const [loading, setLoading] = useState(true);
 
+    // Fetch tasks on mount
     useEffect(() => {
-        storage.set('nova_tasks', tasks);
-    }, [tasks]);
+        loadTasks();
+    }, []);
 
-    const addTask = () => {
+    const loadTasks = async () => {
+        try {
+            const data = await taskService.getAll();
+            const mappedTasks = data.map(t => ({
+                id: t._id,
+                title: t.title,
+                priority: t.priority.toLowerCase(),
+                status: t.status === 'Pending' ? 'todo' : (t.status === 'In Progress' ? 'in-progress' : 'done'),
+                date: t.dueDate ? t.dueDate.split('T')[0] : '',
+                ...t
+            }));
+            setTasks(mappedTasks);
+        } catch (err) {
+            console.error(err);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const addTask = async () => {
         if (!newTask.title.trim()) {
             setError('Please enter a task title');
             return;
         }
 
-        const task = {
-            id: Date.now(),
-            ...newTask,
-            status: 'todo',
-            date: new Date().toISOString().split('T')[0]
-        };
+        try {
+            const taskData = {
+                ...newTask,
+                date: new Date().toISOString()
+            };
+            await taskService.create(taskData);
+            loadTasks();
 
-        setTasks([task, ...tasks]);
-        setNewTask({ title: '', priority: 'medium' });
-        setShowNewTask(false);
-        setError('');
+            setNewTask({ title: '', priority: 'medium' });
+            setShowNewTask(false);
+            setError('');
+        } catch (err) {
+            setError('Failed to create task');
+        }
     };
 
-    const deleteTask = (id) => {
-        setTasks(tasks.filter(t => t.id !== id));
+    const deleteTask = async (id) => {
+        try {
+            await taskService.delete(id);
+            setTasks(tasks.filter(t => t.id !== id));
+        } catch (err) {
+            console.error('Failed to delete task', err);
+        }
     };
 
-    const updateStatus = (id, status) => {
-        setTasks(tasks.map(t => t.id === id ? { ...t, status } : t));
+    const updateStatus = async (id, status) => {
+        try {
+            setTasks(tasks.map(t => t.id === id ? { ...t, status } : t));
+            await taskService.update(id, { status });
+        } catch (err) {
+            console.error('Failed to update status', err);
+            loadTasks();
+        }
     };
 
     const filteredTasks = (Array.isArray(tasks) ? tasks : []).filter(t =>
@@ -71,28 +102,31 @@ export default function Tasks() {
         <div className="p-8 max-w-6xl mx-auto pb-20">
             <header className="mb-12 flex flex-col md:flex-row md:items-end justify-between gap-6">
                 <div>
-                    <div className="flex items-center gap-3 mb-4 text-primary-500">
+                    <div className="flex items-center gap-3 mb-4 text-emerald-500">
                         <CheckCircle2 className="w-5 h-5" />
                         <span className="text-sm font-bold uppercase tracking-widest">Workspace</span>
                     </div>
-                    <h1 className="text-4xl font-bold text-white mb-4">Task Management</h1>
-                    <p className="text-slate-400 text-lg max-w-xl">
+                    <h1 className={`text-4xl font-bold mb-4 ${isDark ? 'text-white' : 'text-slate-900'}`}>Task Management</h1>
+                    <p className={`text-lg max-w-xl ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                         Organize your workflow and let NOVA help you prioritize your daily objectives.
                     </p>
                 </div>
-                <AnimatedButton
+                <button
                     onClick={() => setShowNewTask(true)}
-                    className="flex items-center gap-2 px-6 py-3"
+                    className={`flex items-center gap-2 px-6 py-3 rounded-xl font-bold uppercase tracking-widest text-xs transition-all ${isDark
+                            ? 'bg-emerald-600 text-white hover:bg-emerald-500 shadow-lg shadow-emerald-900/20'
+                            : 'bg-slate-900 text-white hover:bg-slate-800 shadow-xl shadow-slate-200'
+                        }`}
                 >
                     <Plus className="w-5 h-5" />
                     New Task
-                </AnimatedButton>
+                </button>
             </header>
 
             {/* Search and Filters */}
             <div className="flex flex-col md:flex-row gap-4 mb-8">
                 <div className="relative flex-1 group">
-                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500 group-focus-within:text-primary-500 transition-colors" />
+                    <Search className={`absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 transition-colors ${isDark ? 'text-slate-500 group-focus-within:text-emerald-500' : 'text-slate-400 group-focus-within:text-emerald-600'}`} />
                     <GlassInput
                         placeholder="Search tasks..."
                         className="pl-12 py-3"
@@ -101,11 +135,17 @@ export default function Tasks() {
                     />
                 </div>
                 <div className="flex gap-2">
-                    <button className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-slate-400 hover:text-white transition-all flex items-center gap-2">
+                    <button className={`px-4 py-2 rounded-xl border transition-all flex items-center gap-2 font-medium text-sm ${isDark
+                            ? 'bg-white/5 border-white/10 text-slate-400 hover:text-white'
+                            : 'bg-white border-slate-200 text-slate-600 hover:text-slate-900 hover:border-slate-300'
+                        }`}>
                         <Filter className="w-4 h-4" />
                         Filters
                     </button>
-                    <button className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-slate-400 hover:text-white transition-all flex items-center gap-2">
+                    <button className={`px-4 py-2 rounded-xl border transition-all flex items-center gap-2 font-medium text-sm ${isDark
+                            ? 'bg-white/5 border-white/10 text-slate-400 hover:text-white'
+                            : 'bg-white border-slate-200 text-slate-600 hover:text-slate-900 hover:border-slate-300'
+                        }`}>
                         <Calendar className="w-4 h-4" />
                         Sort by Date
                     </button>
@@ -113,53 +153,62 @@ export default function Tasks() {
             </div>
 
             {/* Columns */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-                <TaskColumn
-                    title="To Do"
-                    count={filteredTasks.filter(t => t.status === 'todo').length}
-                    tasks={filteredTasks.filter(t => t.status === 'todo')}
-                    updateStatus={updateStatus}
-                    deleteTask={deleteTask}
-                />
-                <TaskColumn
-                    title="In Progress"
-                    count={filteredTasks.filter(t => t.status === 'in-progress').length}
-                    tasks={filteredTasks.filter(t => t.status === 'in-progress')}
-                    updateStatus={updateStatus}
-                    deleteTask={deleteTask}
-                />
-                <TaskColumn
-                    title="Completed"
-                    count={filteredTasks.filter(t => t.status === 'done').length}
-                    tasks={filteredTasks.filter(t => t.status === 'done')}
-                    updateStatus={updateStatus}
-                    deleteTask={deleteTask}
-                />
-            </div>
+            {loading ? (
+                <div className="flex justify-center py-20">
+                    <Loader2 className={`w-8 h-8 animate-spin ${isDark ? 'text-slate-700' : 'text-slate-300'}`} />
+                </div>
+            ) : (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+                    <TaskColumn
+                        title="To Do"
+                        count={filteredTasks.filter(t => t.status === 'todo').length}
+                        tasks={filteredTasks.filter(t => t.status === 'todo')}
+                        updateStatus={updateStatus}
+                        deleteTask={deleteTask}
+                        isDark={isDark}
+                    />
+                    <TaskColumn
+                        title="In Progress"
+                        count={filteredTasks.filter(t => t.status === 'in-progress').length}
+                        tasks={filteredTasks.filter(t => t.status === 'in-progress')}
+                        updateStatus={updateStatus}
+                        deleteTask={deleteTask}
+                        isDark={isDark}
+                    />
+                    <TaskColumn
+                        title="Completed"
+                        count={filteredTasks.filter(t => t.status === 'done').length}
+                        tasks={filteredTasks.filter(t => t.status === 'done')}
+                        updateStatus={updateStatus}
+                        deleteTask={deleteTask}
+                        isDark={isDark}
+                    />
+                </div>
+            )}
 
             {/* New Task Modal */}
             <AnimatePresence>
                 {showNewTask && (
-                    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+                    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
                         <motion.div
                             initial={{ opacity: 0, scale: 0.95, y: 20 }}
                             animate={{ opacity: 1, scale: 1, y: 0 }}
                             exit={{ opacity: 0, scale: 0.95, y: 20 }}
                             className="w-full max-w-lg"
                         >
-                            <GlassCard className="p-8 space-y-6">
+                            <div className={`p-8 space-y-6 rounded-2xl shadow-2xl ${isDark ? 'bg-slate-900 border border-slate-800' : 'bg-white'}`}>
                                 <div className="flex items-center justify-between">
-                                    <h2 className="text-2xl font-bold text-white">Create New Task</h2>
+                                    <h2 className={`text-2xl font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>Create New Task</h2>
                                     <button
                                         onClick={() => setShowNewTask(false)}
-                                        className="text-slate-500 hover:text-white transition-colors"
+                                        className={`transition-colors ${isDark ? 'text-slate-500 hover:text-white' : 'text-slate-400 hover:text-slate-900'}`}
                                     >
                                         <MoreVertical className="w-6 h-6 rotate-90" />
                                     </button>
                                 </div>
 
                                 {error && (
-                                    <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 flex items-center gap-3 text-red-400 text-sm">
+                                    <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 flex items-center gap-3 text-red-500 text-sm font-medium">
                                         <AlertCircle className="w-4 h-4" />
                                         {error}
                                     </div>
@@ -167,7 +216,7 @@ export default function Tasks() {
 
                                 <div className="space-y-4">
                                     <div className="space-y-2">
-                                        <label className="text-xs font-bold text-slate-500 uppercase tracking-widest pl-1">Task Title</label>
+                                        <label className={`text-xs font-bold uppercase tracking-widest pl-1 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>Task Title</label>
                                         <GlassInput
                                             placeholder="What needs to be done?"
                                             className="w-full py-4"
@@ -181,7 +230,7 @@ export default function Tasks() {
                                     </div>
 
                                     <div className="space-y-2">
-                                        <label className="text-xs font-bold text-slate-500 uppercase tracking-widest pl-1">Priority Level</label>
+                                        <label className={`text-xs font-bold uppercase tracking-widest pl-1 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>Priority Level</label>
                                         <div className="flex gap-3">
                                             {['low', 'medium', 'high'].map(p => (
                                                 <button
@@ -190,8 +239,10 @@ export default function Tasks() {
                                                     className={`
                                                         flex-1 py-2 rounded-xl text-xs font-bold uppercase border transition-all
                                                         ${newTask.priority === p
-                                                            ? 'bg-primary-600/20 border-primary-500 text-primary-400'
-                                                            : 'bg-white/5 border-white/5 text-slate-500 hover:border-white/10'}
+                                                            ? 'bg-emerald-600/20 border-emerald-500 text-emerald-600 dark:text-emerald-400'
+                                                            : isDark
+                                                                ? 'bg-white/5 border-white/5 text-slate-500 hover:border-white/10'
+                                                                : 'bg-slate-50 border-slate-200 text-slate-500 hover:border-slate-300'}
                                                     `}
                                                 >
                                                     {p}
@@ -204,18 +255,21 @@ export default function Tasks() {
                                 <div className="flex gap-4 pt-4">
                                     <button
                                         onClick={() => setShowNewTask(false)}
-                                        className="flex-1 py-3 rounded-xl bg-white/5 border border-white/5 text-slate-400 font-bold hover:bg-white/10 transition-all uppercase tracking-widest text-xs"
+                                        className={`flex-1 py-3 rounded-xl border font-bold uppercase tracking-widest text-xs transition-all ${isDark
+                                                ? 'bg-white/5 border-white/5 text-slate-400 hover:bg-white/10'
+                                                : 'bg-white border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-slate-900'
+                                            }`}
                                     >
                                         Cancel
                                     </button>
-                                    <AnimatedButton
+                                    <button
                                         onClick={addTask}
-                                        className="flex-1 py-3 font-bold uppercase tracking-widest text-xs"
+                                        className="flex-1 py-3 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 shadow-lg shadow-emerald-500/20 font-bold uppercase tracking-widest text-xs transition-all"
                                     >
                                         Create Task
-                                    </AnimatedButton>
+                                    </button>
                                 </div>
-                            </GlassCard>
+                            </div>
                         </motion.div>
                     </div>
                 )}
@@ -224,15 +278,16 @@ export default function Tasks() {
     );
 }
 
-function TaskColumn({ title, count, tasks, updateStatus, deleteTask }) {
+function TaskColumn({ title, count, tasks, updateStatus, deleteTask, isDark }) {
     return (
         <div className="space-y-6">
             <div className="flex items-center justify-between px-2">
                 <div className="flex items-center gap-3">
-                    <div className="w-2 h-2 rounded-full bg-primary-500" />
-                    <h3 className="text-sm font-bold text-white uppercase tracking-wider">{title}</h3>
+                    <div className="w-2 h-2 rounded-full bg-emerald-500" />
+                    <h3 className={`text-sm font-bold uppercase tracking-wider ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>{title}</h3>
                 </div>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/5 text-slate-500 border border-white/5">
+                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${isDark ? 'bg-white/5 text-slate-500 border-white/5' : 'bg-slate-100 text-slate-500 border-slate-200'
+                    }`}>
                     {count}
                 </span>
             </div>
@@ -244,6 +299,7 @@ function TaskColumn({ title, count, tasks, updateStatus, deleteTask }) {
                         task={task}
                         onStatusChange={(status) => updateStatus(task.id, status)}
                         onDelete={() => deleteTask(task.id)}
+                        isDark={isDark}
                     />
                 ))}
             </div>
@@ -251,11 +307,11 @@ function TaskColumn({ title, count, tasks, updateStatus, deleteTask }) {
     );
 }
 
-function TaskCard({ task, onStatusChange, onDelete }) {
+function TaskCard({ task, onStatusChange, onDelete, isDark }) {
     const priorityColors = {
         high: 'text-red-500 bg-red-500/10',
         medium: 'text-yellow-500 bg-yellow-500/10',
-        low: 'text-green-500 bg-green-500/10'
+        low: 'text-emerald-500 bg-emerald-500/10'
     };
 
     return (
@@ -264,7 +320,7 @@ function TaskCard({ task, onStatusChange, onDelete }) {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
         >
-            <GlassCard className="p-4 group hover:border-primary-500/30 transition-all duration-300">
+            <GlassCard className="p-4 group hover:border-emerald-500/30 transition-all duration-300">
                 <div className="flex justify-between items-start mb-3">
                     <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-md ${priorityColors[task.priority]}`}>
                         {task.priority}
@@ -273,30 +329,39 @@ function TaskCard({ task, onStatusChange, onDelete }) {
                         {task.status !== 'done' && (
                             <button
                                 onClick={() => onStatusChange(task.status === 'todo' ? 'in-progress' : 'done')}
-                                className="p-1 rounded-md bg-white/5 text-slate-500 hover:text-green-500 transition-colors"
+                                className={`p-1 rounded-md transition-colors ${isDark
+                                        ? 'bg-white/5 text-slate-500 hover:text-emerald-500'
+                                        : 'bg-slate-100 text-slate-400 hover:text-emerald-600'
+                                    }`}
                             >
                                 <CheckCircle2 className="w-4 h-4" />
                             </button>
                         )}
                         <button
                             onClick={onDelete}
-                            className="p-1 rounded-md bg-white/5 text-slate-500 hover:text-red-500 transition-colors"
+                            className={`p-1 rounded-md transition-colors ${isDark
+                                    ? 'bg-white/5 text-slate-500 hover:text-red-500'
+                                    : 'bg-slate-100 text-slate-400 hover:text-red-600'
+                                }`}
                         >
                             <Trash2 className="w-4 h-4" />
                         </button>
                     </div>
                 </div>
 
-                <h4 className="text-slate-200 font-medium mb-4 group-hover:text-white transition-colors">
+                <h4 className={`font-medium mb-4 transition-colors ${isDark
+                        ? 'text-slate-200 group-hover:text-white'
+                        : 'text-slate-700 group-hover:text-slate-900'
+                    }`}>
                     {task.title}
                 </h4>
 
-                <div className="flex items-center justify-between mt-auto pt-3 border-t border-white/5">
-                    <div className="flex items-center gap-1.5 text-slate-500">
+                <div className={`flex items-center justify-between mt-auto pt-3 border-t ${isDark ? 'border-white/5' : 'border-slate-100'}`}>
+                    <div className={`flex items-center gap-1.5 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
                         <Clock className="w-3.5 h-3.5" />
                         <span className="text-[10px]">{task.date}</span>
                     </div>
-                    <Sparkles className="w-3.5 h-3.5 text-accent-cyan opacity-0 group-hover:opacity-100 transition-all duration-500" />
+                    <Sparkles className="w-3.5 h-3.5 text-emerald-500 opacity-0 group-hover:opacity-100 transition-all duration-500" />
                 </div>
             </GlassCard>
         </motion.div>
